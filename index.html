@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<!-- Frei nutzbar unter der MIT-Lizenz: https://opensource.org/license/mit -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bahn und Bus</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b3d91">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3d91'/%3E%3Crect x='16' y='10' width='32' height='38' rx='7' fill='%23fff'/%3E%3Crect x='21' y='16' width='22' height='15' rx='2' fill='%230b3d91'/%3E%3Ccircle cx='24' cy='40' r='3.5' fill='%230b3d91'/%3E%3Ccircle cx='40' cy='40' r='3.5' fill='%230b3d91'/%3E%3Cpath d='M20 56l5-7M44 56l-5-7' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light;--ink:#111;--blue:#0b3d91;--green:#0d6b38;--red:#b3131b;--yellow:#ffd23d;--box:#eef1f6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:22px/1.35 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:34px;line-height:1.15;margin:8px 0 18px}
+h1:focus{outline:0}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:18px;min-height:64px;padding:14px 18px;width:100%;display:flex;align-items:center;justify-content:center;gap:14px;text-decoration:none;cursor:pointer;margin:0 0 14px;color:var(--ink);background:var(--box);text-align:center}
+button:focus-visible,.btn:focus-visible,summary:focus-visible,input:focus-visible{outline:4px solid #e07b00;outline-offset:3px}
+.big{min-height:136px;font-size:32px;line-height:1.15;color:#fff;background:var(--blue)}
+.big.back{background:var(--green)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair>*{margin:0 0 14px}
+svg{width:44px;height:44px;flex:none}
+.call{background:var(--yellow);border-radius:20px;padding:18px;margin-bottom:18px}
+.call p{margin:0 0 12px}
+.call .t{font-size:32px;font-weight:800;line-height:1.15}
+.call .btn{background:var(--ink);color:#fff;font-size:28px;min-height:84px;flex-wrap:wrap}
+.call button{background:#fff}
+.say{font-size:20px}
+.late{background:#ffe1e0}
+.none{background:#dff3e6;border-radius:20px;padding:16px 18px;margin-bottom:18px;font-weight:700}
+ol{list-style:none;margin:0 0 18px;padding:0}
+li{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;padding:14px 0;border-bottom:2px solid #d5dae3;align-items:center}
+li time{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+li span{display:block}
+li b{font-size:25px}
+.live{color:var(--red);font-weight:700}
+.day{font-weight:700;margin:0 0 12px}
+.clock{display:grid;grid-template-columns:84px 1fr 84px;gap:10px;align-items:center;text-align:center;margin-bottom:14px}
+.clock button{font-size:40px;margin:0;min-height:84px}
+.clock output{white-space:nowrap;font-size:36px;font-weight:800;font-variant-numeric:tabular-nums}
+#days button{min-height:60px}
+#days button[aria-pressed=true]{background:var(--blue);color:#fff}
+footer{margin-top:30px;font-size:15px;color:#4c5561}
+footer a{color:inherit}
+summary{min-height:44px;padding:10px 0;cursor:pointer}
+input{font:inherit;font-size:20px;width:100%;min-height:52px;padding:8px 12px;border:2px solid #7a8492;border-radius:10px;margin:6px 0 10px}
+footer button{font-size:18px;min-height:52px}
+textarea{width:100%;height:150px;font:12px/1.4 monospace}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+  <div id="saved" hidden></div>
+  <h1 tabindex="-1">Wohin?</h1>
+  <button class="big" data-go="hin">Zum Seniorenheim</button>
+  <button class="big back" data-go="heim">Nach Hause</button>
+  <button data-go="mitte">Ich bin an der Wendeschleife</button>
+</section>
+
+<section id="middle" hidden>
+  <h1 tabindex="-1">Von der Wendeschleife wohin?</h1>
+  <button class="big" data-go="hinMitte">Zum Seniorenheim</button>
+  <button class="big back" data-go="heimMitte">Nach Hause</button>
+  <button data-home>Zurück</button>
+</section>
+
+<section id="when" hidden>
+  <h1 tabindex="-1">Wann?</h1>
+  <button class="big" id="now">Jetzt</button>
+  <button class="big back" id="other">Andere Zeit</button>
+  <button data-home>Zurück</button>
+</section>
+
+<section id="pick" hidden>
+  <h1 tabindex="-1">Ab wann?</h1>
+  <div class="pair" id="days"></div>
+  <div class="clock"><button id="less" aria-label="Früher">−</button><output id="hour" aria-live="polite"></output><button id="more" aria-label="Später">+</button></div>
+  <button class="big" id="find">Weiter</button>
+  <button data-home>Zurück</button>
+</section>
+
+<section id="result" hidden>
+  <h1 tabindex="-1" id="title"></h1>
+  <div id="body" aria-live="polite"></div>
+  <div class="pair"><button id="speak">Vorlesen</button><button id="next">Spätere Fahrt</button></div>
+  <button data-home>Zum Anfang</button>
+</section>
+
+<footer>
+  <details>
+    <summary>Für die Familie</summary>
+    <label for="fam">Nummer für „Familie anrufen“ (bleibt nur auf diesem Handy)</label>
+    <input id="fam" type="tel" autocomplete="off">
+    <button id="test">Prüfbericht erstellen</button>
+    <p id="tstate" role="status"></p>
+    <div id="tbox" hidden><button id="copy">Bericht kopieren</button><textarea id="report" readonly aria-label="Prüfbericht"></textarea></div>
+  </details>
+  <p>Zeiten: <a href="https://transitous.org/sources/">Transitous und Quellen</a>, © OpenStreetMap-Mitwirkende. Ohne Gewähr. <a id="code" hidden>Quellcode und Kontakt</a></p>
+</footer>
+</main>
+<script>
+{
+// ---------- Einstellungen ----------
+const TAXI = {show: '05121 508-2828', tel: '+4951215082828'};
+const CALL_MIN = 60;   // Taxi: so viele Minuten vor Abfahrt anrufen
+const WALK_MIN = 5;    // von der Haustür zur ersten Haltestelle
+const CHANGE_MIN = 5;  // Umsteigen Bahn -> Bus/Taxi
+const CHANGE_HOME = 3; // Umsteigen Bus/Taxi -> Bahn (danach kommt alle 20-30 Min. eine weitere)
+const LOOP_METERS = 250;
+const BUS_FEED = 'de-DELFI'; // Hauptquelle: nur sie markiert das Anruf-Taxi
+const TRAM_STOP = 'de-VBN_000000901671';       // Gleidingen Am Leinkamp
+const BUS_STOP = 'de-DELFI_de:03254:22849:1:1'; // Sarstedt/Seniorenheim
+const BUS_STOP_2 = 'de-VBN_090012284902';      // dieselbe Haltestelle in der zweiten Quelle
+const API = 'https://api.transitous.org/api/v6/stoptimes';
+const MIN = 60000, HOUR = 60 * MIN;
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const fmt = o => t => new Intl.DateTimeFormat('de-DE', {timeZone: 'Europe/Berlin', ...o}).format(t);
+const clock = fmt({hour: '2-digit', minute: '2-digit'}), long = fmt({weekday: 'long', day: 'numeric', month: 'long'}), key = fmt({year: 'numeric', month: '2-digit', day: '2-digit'});
+
+// ---------- Tage, an denen nur das Anruf-Taxi fährt ----------
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+  return new Date(y, Math.floor(n / 31) - 1, n % 31 + 1);
+}
+// Zweite Quelle kennt das Taxi nicht. Laut RVHI-Plan faehrt Mo-Fr sicher ein Linienbus: zum Heim bis 18:57, zurueck bis 17:24. Sonst lieber anrufen.
+function surelyBus(t, home) {
+  const d = new Date(t), md = (d.getMonth() + 1) + '-' + d.getDate();
+  return d.getDay() % 6 !== 0 && !sundayLike(t) && md !== '12-24' && md !== '12-31' && d.getHours() >= 5 && d.getHours() < (home ? 18 : 19);
+}
+function sundayLike(t) {
+  const d = new Date(t);
+  if (d.getDay() === 0) return true;
+  if (['1-1', '5-1', '10-3', '10-31', '12-25', '12-26'].includes((d.getMonth() + 1) + '-' + d.getDate())) return true;
+  const e = easter(d.getFullYear());
+  return [-2, 1, 39, 50].some(o => new Date(e.getFullYear(), e.getMonth(), e.getDate() + o).toDateString() === d.toDateString());
+}
+
+// ---------- Daten holen ----------
+async function board(stopId, from, hours, arrive) {
+  const q = new URLSearchParams({stopId, time: new Date(from).toISOString(), window: hours * 3600, n: 1, fetchStops: true, arriveBy: arrive, direction: 'LATER', withAlerts: false});
+  const c = new AbortController(), timer = setTimeout(() => c.abort(), 20000);
+  try {
+    const r = await fetch(API + '?' + q, {signal: c.signal});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return (await r.json()).stopTimes || [];
+  } finally { clearTimeout(timer); }
+}
+const at = (p, what) => {
+  const plan = p['scheduled' + what[0].toUpperCase() + what.slice(1)] || p[what], real = p[what] || plan;
+  return plan ? {plan: +new Date(plan), real: +new Date(real)} : null;
+};
+const meters = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180));
+const END = /^sarstedt(\s*\(.*\))?$|endpunkt|\bgvh\b/i;
+const isTram = s => s.routeShortName === '1' && s.mode !== 'BUS' && s.mode !== 'ODM';
+const inFeed = s => [s.tripId, s.place.stopId].some(x => (x || '').includes(BUS_FEED));
+const gone = s => s.cancelled || s.tripCancelled || s.pickupDropoffType === 'NOT_ALLOWED';
+
+// Bahn-Fahrten zwischen Leinkamp (a) und Wendeschleife (b)
+function trams(list, home) {
+  const out = new Map();
+  for (const s of list) {
+    if (!isTram(s) || gone(s)) continue;
+    const stops = (home ? s.previousStops : s.nextStops) || [], end = stops.filter(p => END.test(p.name));
+    if (!end.length) continue;
+    const loop = home ? end[0] : end[end.length - 1], dep = home ? at(loop, 'departure') : at(s.place, 'departure'), arr = home ? at(s.place, 'arrival') : at(loop, 'arrival');
+    if (!dep || !arr || loop.cancelled) continue;
+    const old = out.get(dep.plan);
+    if (!old || (s.realTime && !old.live)) out.set(dep.plan, {dep, arr, live: !!s.realTime, spot: {lat: loop.lat, lon: loop.lon, name: loop.name}});
+  }
+  return [...out.values()].sort((x, y) => x.dep.plan - y.dep.plan);
+}
+// Bus- und Taxi-Fahrten zwischen Wendeschleife und Seniorenheim
+function buses(list, home, spot) {
+  const out = new Map();
+  for (const s of list) {
+    if (isTram(s) || gone(s)) continue;
+    const main = inFeed(s);
+    const stops = ((home ? s.nextStops : s.previousStops) || []).filter(p => !p.cancelled && meters(p, spot) <= LOOP_METERS).map(p => ({p, t: at(p, home ? 'arrival' : 'departure')})).filter(x => x.t).sort((x, y) => x.t.plan - y.t.plan);
+    if (!stops.length) continue;
+    const loop = home ? stops[0] : stops[stops.length - 1]; // Bus kann die Wendeschleife zweimal anfahren
+    const dep = home ? at(s.place, 'departure') : loop.t, arr = home ? loop.t : at(s.place, 'arrival');
+    if (!dep || !arr || arr.plan <= dep.plan) continue;
+    const taxi = s.mode === 'ODM' || s.mode === 'FLEX' || s.routeType === 715 || s.routeType >= 1500 && s.routeType < 1600 || sundayLike(dep.plan) || !main && !surelyBus(dep.plan, home);
+    const id = dep.plan + '|' + s.routeShortName + main, old = out.get(id);
+    if (!old || taxi && !old.taxi) out.set(id, {dep, arr, taxi, main, live: !!s.realTime, line: s.routeShortName, stop: loop.p.name});
+  }
+  // Zweite Quelle nur, wo die Hauptquelle innerhalb von 8 Minuten nichts hat
+  const all = [...out.values()], care = b => home ? b.dep.plan : b.arr.plan, keep = all.filter(b => b.main);
+  for (const b of all.filter(b => !b.main).sort((x, y) => y.dep.plan - x.dep.plan)) if (!keep.some(k => Math.abs(care(k) - care(b)) < 8 * MIN)) keep.push(b);
+  return keep.sort((x, y) => x.dep.plan - y.dep.plan);
+}
+
+// ---------- Verbindungen ----------
+// way: hin, heim, hinMitte, heimMitte
+async function load(way, from, hours) {
+  const home = way.startsWith('heim');
+  const [t, b, b2] = await Promise.all([
+    board(TRAM_STOP, from, hours, home),
+    way === 'heimMitte' ? [] : board(BUS_STOP, from, hours, !home),
+    way === 'heimMitte' ? [] : board(BUS_STOP_2, from, hours, !home).catch(() => []),
+  ]);
+  const tram = trams(t, home), spot = tram[0]?.spot;
+  return {tram, bus: spot ? buses([...b, ...b2], home, spot) : [], raw: [...b, ...b2], second: b2.length, spot};
+}
+function join(way, d, from) {
+  const all = [];
+  if (way === 'heimMitte') for (const t of d.tram) all.push({tram: t});
+  else if (way === 'hinMitte') for (const b of d.bus) all.push({bus: b});
+  else if (way === 'hin') for (const b of d.bus) {
+    const t = d.tram.filter(x => Math.max(x.arr.plan, x.arr.real) + CHANGE_MIN * MIN <= b.dep.plan).pop();
+    if (t && b.dep.plan - t.arr.plan < 90 * MIN) all.push({tram: t, bus: b});
+  } else for (const b of d.bus) {
+    const t = d.tram.find(x => x.dep.plan >= Math.max(b.arr.plan, b.arr.real) + CHANGE_HOME * MIN), t2 = d.tram[d.tram.indexOf(t) + 1];
+    if (t && t.dep.plan - b.arr.plan < 90 * MIN) all.push({tram: t, bus: b, then: t2?.dep.plan});
+  }
+  return all.map(j => {
+    const first = way.startsWith('hin') ? j.tram || j.bus : j.bus || j.tram, last = way.startsWith('hin') ? j.bus : j.tram;
+    return {...j, way, start: first.dep.plan, end: last.arr.plan, id: way + first.dep.plan + '|' + last.dep.plan, callBy: j.bus?.taxi ? j.bus.dep.plan - CALL_MIN * MIN : null};
+  }).filter(j => j.start >= from + (way.endsWith('Mitte') ? 0 : WALK_MIN * MIN)).sort((x, y) => x.start - y.start || x.end - y.end);
+}
+
+// ---------- Anzeige ----------
+let way = 'hin', wish = null, trips = [], cur = 0, loaded = 0, run = 0;
+function el(tag, props, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter(k => k != null && k !== false));
+  return e;
+}
+function show(id) {
+  window.speechSynthesis?.cancel();
+  if (id !== 'result') run++;
+  for (const s of document.querySelectorAll('section')) s.hidden = s.id !== id;
+  if (id === 'home') drawSaved();
+  scrollTo(0, 0);
+  document.querySelector('#' + id + ' h1').focus({preventScroll: true});
+}
+const PLACE = {home: 'Gleidingen Am Leinkamp', loop: 'Wendeschleife Sarstedt', care: 'Seniorenheim'};
+const goal = w => w.startsWith('hin') ? 'Zum Seniorenheim' : 'Nach Hause';
+const dayName = t => key(t) === key(Date.now()) ? 'Heute' : key(t) === key(Date.now() + 24 * HOUR) ? 'Morgen' : long(t);
+const phoneIcon = () => { const s = document.createElement('span'); s.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z"/></svg>'; return s.firstChild; };
+
+function legs(j) {
+  const hin = j.way.startsWith('hin');
+  const tram = j.tram && {t: j.tram, what: 'Bahn 1', at: hin ? PLACE.home : PLACE.loop};
+  const bus = j.bus && {t: j.bus, what: j.bus.taxi ? 'Taxi' : 'Bus ' + j.bus.line, at: hin ? PLACE.loop : PLACE.care};
+  return (hin ? [tram, bus] : [bus, tram]).filter(Boolean);
+}
+function steps(j) {
+  const list = el('ol');
+  for (const l of legs(j)) {
+    const d = Math.round((l.t.dep.real - l.t.dep.plan) / MIN);
+    list.append(el('li', {}, el('time', {textContent: clock(l.t.dep.plan)}), el('div', {}, el('b', {textContent: l.what}), el('span', {textContent: l.at}), l.t.live && d > 0 && el('span', {className: 'live', textContent: d + ' Min. später'}), l.what === 'Bahn 1' && j.then && el('span', {className: 'say', textContent: 'Verpasst? Nächste ' + clock(j.then)}))));
+  }
+  list.append(el('li', {}, el('time', {textContent: clock(j.end)}), el('div', {}, el('b', {textContent: 'Angekommen'}))));
+  return list;
+}
+function family() {
+  const n = (store.get('familie') || '').replace(/[^\d+]/g, '');
+  return n ? el('a', {className: 'btn', href: 'tel:' + n}, phoneIcon(), 'Familie anrufen') : null;
+}
+function fail(title, text) {
+  $('title').textContent = title;
+  $('body').replaceChildren(el('p', {textContent: text}), el('button', {textContent: 'Noch einmal', onclick: search}), family() || '');
+  $('speak').hidden = $('next').hidden = true;
+}
+function draw() {
+  const j = trips[cur];
+  $('speak').hidden = !window.speechSynthesis; $('next').hidden = false;
+  $('title').textContent = goal(way);
+  const box = $('body'); box.replaceChildren(el('p', {className: 'day', textContent: dayName(j.start)}));
+  if (j.callBy) {
+    const late = Date.now() > j.callBy, sure = store.get('fahrt')?.id === j.id;
+    if (sure) box.append(el('div', {className: 'none', textContent: 'Taxi ist bestellt'}));
+    else if (late) box.append(el('div', {className: 'call late'}, el('p', {className: 't', textContent: 'Zu spät zum Anrufen'}), el('p', {textContent: 'Bitte „Spätere Fahrt“ drücken.'})));
+    else box.append(el('div', {className: 'call'},
+      el('p', {className: 't', textContent: 'Zuerst Taxi rufen, spätestens ' + (key(j.callBy) === key(Date.now()) ? '' : dayName(j.callBy) + ' ') + clock(j.callBy)}),
+      el('a', {className: 'btn', href: 'tel:' + TAXI.tel}, phoneIcon(), TAXI.show),
+      el('p', {className: 'say', textContent: 'Sagen: „' + dayName(j.bus.dep.plan) + ', ' + clock(j.bus.dep.plan) + ' Uhr, Linie ' + j.bus.line + ', von ' + (way.startsWith('hin') ? 'Sarstedt Wendeschleife nach Sarstedt Seniorenheim' : 'Sarstedt Seniorenheim nach Sarstedt Wendeschleife') + '.“'}),
+      !j.bus.main && el('p', {className: 'say', textContent: 'Uhrzeit am Telefon bestätigen lassen.'}),
+      el('button', {textContent: 'Ich habe angerufen', onclick: () => { store.set('fahrt', j); draw(); }})));
+  } else if (j.bus) box.append(el('div', {className: 'none', textContent: 'Kein Anruf nötig'}));
+  box.append(steps(j));
+}
+function drawSaved() {
+  const j = store.get('fahrt'), box = $('saved');
+  if (j && j.end + 30 * MIN < Date.now()) { store.set('fahrt', null); box.hidden = true; return; }
+  box.hidden = !j;
+  if (j) box.replaceChildren(el('div', {className: 'none', textContent: 'Taxi ist bestellt: ' + goal(j.way) + ', ' + dayName(j.start)}), steps(j), el('button', {textContent: 'Fahrt löschen', onclick: () => { store.set('fahrt', null); drawSaved(); }}));
+}
+async function search(quiet) {
+  const mine = ++run, keep = quiet === true ? trips[cur]?.id : null;
+  if (!keep) { $('title').textContent = 'Ich suche …'; $('body').replaceChildren(); $('speak').hidden = $('next').hidden = true; }
+  const from = wish ?? Date.now();
+  try {
+    const d = await load(way, from - 5 * MIN, 14);
+    if (mine !== run) return;
+    loaded = Date.now();
+    const list = join(way, d, keep ? from - 30 * MIN : from).filter(j => !j.callBy || j.callBy > Date.now() + 2 * MIN || j.id === keep || j.id === store.get('fahrt')?.id);
+    const i = keep ? list.findIndex(j => j.id === keep) : list.length ? 0 : -1;
+    if (i < 0) { if (!keep) fail('Keine Fahrt gefunden', 'Bitte eine andere Zeit wählen oder die Familie fragen.'); return; }
+    trips = list; cur = i; draw();
+  } catch (e) {
+    if (mine === run && !keep) fail('Keine Verbindung', 'Die Zeiten können gerade nicht geladen werden.');
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if ('home' in b.dataset) show('home');
+  else if (b.dataset.go === 'mitte') show('middle');
+  else if (b.dataset.go) { way = b.dataset.go; show('when'); }
+});
+$('now').onclick = () => { wish = null; show('result'); search(); };
+let day = 0, hour = 10;
+function drawPick() {
+  const now = new Date(), base = i => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+  $('days').replaceChildren(...[0, 1, 2, 3, 4, 5].map(i => {
+    const b = el('button', {textContent: i === 0 ? 'Heute' : i === 1 ? 'Morgen' : fmt({weekday: 'long'})(base(i)), onclick: () => { day = i; drawPick(); }});
+    b.setAttribute('aria-pressed', i === day); return b;
+  }));
+  $('hour').textContent = hour + ' Uhr';
+}
+$('other').onclick = () => { day = 0; hour = Math.min(22, new Date().getHours() + 1); drawPick(); show('pick'); };
+$('less').onclick = () => { hour = Math.max(5, hour - 1); drawPick(); };
+$('more').onclick = () => { hour = Math.min(23, hour + 1); drawPick(); };
+$('find').onclick = () => {
+  const n = new Date(); wish = +new Date(n.getFullYear(), n.getMonth(), n.getDate() + day, hour);
+  if (wish < Date.now()) wish = null;
+  show('result'); search();
+};
+$('next').onclick = () => {
+  if (cur < trips.length - 1) { cur++; draw(); scrollTo(0, 0); }
+  else { wish = trips[cur].start + MIN; search(); }
+};
+$('speak').onclick = () => {
+  const j = trips[cur], s = window.speechSynthesis, say = t => clock(t).replace(':', ' Uhr ').replace(/ 00$/, ''), sure = store.get('fahrt')?.id === j.id;
+  const u = new SpeechSynthesisUtterance([goal(way) + '. ' + dayName(j.start) + '.',
+    j.callBy && !sure ? (Date.now() > j.callBy ? 'Für diese Fahrt ist es zu spät zum Anrufen.' : 'Bitte zuerst das Taxi rufen. Spätestens um ' + say(j.callBy) + '.') : j.bus ? 'Kein Anruf nötig.' : '',
+    ...legs(j).map(l => 'Um ' + say(l.t.dep.plan) + ' ' + l.what + ' ab ' + l.at + '.'), 'Ankunft um ' + say(j.end) + '.'].join(' '));
+  u.lang = 'de-DE'; u.rate = .85; s.cancel(); s.speak(u);
+};
+const again = () => { if (!document.hidden && !$('result').hidden && trips.length && !$('next').hidden && Date.now() - loaded > 2 * MIN) { loaded = Date.now(); search(true); } };
+setInterval(again, 30000); document.addEventListener('visibilitychange', again);
+
+$('fam').value = store.get('familie') || '';
+$('fam').onchange = () => store.set('familie', $('fam').value.trim() || null);
+
+// ---------- Prüfbericht ----------
+$('test').onclick = async () => {
+  $('test').disabled = true;
+  const out = ['PRÜFBERICHT ' + new Date().toLocaleString('de-DE')], n = new Date(), special = d => sundayLike(d) || ['12-24', '12-31'].includes((d.getMonth() + 1) + '-' + d.getDate());
+  const next = f => { for (let i = 1; i < 45; i++) { const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i, 4); if (f(d)) return d; } };
+  const days = [['Jetzt', n, 14], ['Werktag', next(d => d.getDay() % 6 && !special(d)), 23], ['Samstag', next(d => d.getDay() === 6 && !special(d)), 23], ['Samstag darauf', next(d => d.getDay() === 6 && !special(d) && d - n > 12 * 24 * HOUR), 23], ['Werktag später', next(d => d.getDay() === 1 && !special(d) && d - n > 17 * 24 * HOUR), 23], ['Sonntag', next(d => d.getDay() === 0), 23]];
+  for (const [name, d, h] of days) for (const w of ['hin', 'heim']) {
+    $('tstate').textContent = name + ' …';
+    out.push('', '=== ' + name + ' ' + long(d) + ', ' + goal(w) + ' ===');
+    try {
+      const r = await load(w, +d, h), list = join(w, r, +d);
+      out.push('Bahnen ' + r.tram.length + ' (live ' + r.tram.filter(t => t.live).length + '), Bus/Taxi ' + r.bus.length + ' (Taxi ' + r.bus.filter(b => b.taxi).length + ', nur Quelle 2: ' + r.bus.filter(b => !b.main).length + ', live ' + r.bus.filter(b => b.live).length + '), Verbindungen ' + list.length);
+      if (r.spot) {
+        const near = new Map();
+        for (const s of r.raw) for (const p of s.nextStops || s.previousStops || []) { const m = Math.round(meters(p, r.spot)); if (m < 900) near.set(p.name + ' ' + (p.stopId || ''), m); }
+        out.push('Bahn-Ende: ' + r.spot.name + '; nahe Halte: ' + ([...near].sort((a, b) => a[1] - b[1]).slice(0, 8).map(x => x[0] + ' ' + x[1] + 'm').join(', ') || 'keine'));
+      }
+      out.push(...list.map(j => legs(j).map(l => clock(l.t.dep.plan) + ' ' + l.what + (l.t.taxi ? ' ' + l.t.line : '') + (l.t.main === false ? ' (Q2)' : '')).join(' > ') + ' > an ' + clock(j.end) + (j.callBy ? ' | anrufen bis ' + clock(j.callBy) : '')));
+      if (!list.length) out.push('Rohdaten: ' + [...new Set(r.raw.map(s => s.routeShortName + ' ' + s.mode + ' ' + (s.tripId || '').slice(0, 30) + ' ' + s.headsign))].slice(0, 8).join('; '));
+    } catch (e) { out.push('FEHLER ' + e.message); }
+    await new Promise(r => setTimeout(r, 300));
+  }
+  $('report').value = out.join('\n'); $('tbox').hidden = false; $('tstate').textContent = 'Fertig.'; $('test').disabled = false;
+};
+$('copy').onclick = async () => {
+  const t = $('report'); let ok = false;
+  try { await navigator.clipboard.writeText(t.value); ok = true; } catch { t.focus(); t.select(); try { ok = document.execCommand('copy'); } catch {} }
+  $('tstate').textContent = ok ? 'Kopiert.' : 'Bitte den Text von Hand kopieren.';
+};
+const host = location.hostname.match(/^([\w-]+)\.github\.io$/);
+if (host) { $('code').href = 'https://github.com/' + host[1] + location.pathname.replace(/^\/([^/]*).*/, '/$1'); $('code').hidden = false; }
+drawSaved();
+}
+</script>
+</body>
+</html>
