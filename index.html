@@ -26,14 +26,25 @@ svg{width:44px;height:44px;flex:none}
 .call{background:var(--yellow);border-radius:20px;padding:18px;margin-bottom:18px}
 .call p{margin:0 0 12px}
 .call .t{font-size:32px;font-weight:800;line-height:1.15}
-.call .btn{background:var(--ink);color:#fff;font-size:28px;min-height:84px;flex-wrap:wrap}
+.call .btn{background:#fbc8c4;color:var(--ink);font-size:28px;min-height:84px;flex-wrap:wrap}
 .call button{background:#fff}
 .say{font-size:20px}
+.memo{border:2px solid var(--blue);border-radius:12px;margin:0 0 10px;padding:8px 12px;font-size:15px;line-height:1.35}
+.memo button{display:block;min-height:0;margin:0;padding:0;border-radius:6px;background:none;text-align:left;font-weight:400}
+.memo button span{display:block}
+.memo .t{font-weight:800;font-size:17px}
+.memo i{font-style:normal;white-space:nowrap}
+.memo .good{color:var(--green);font-weight:700}
+.ast{background:#fbc8c4}
+.memo .ast{font-size:18px;min-height:48px;padding:8px 12px;margin:8px 0 2px;border-radius:10px}
+.memo svg{width:24px;height:24px}
 .late{background:#ffe1e0}
 .none{background:#dff3e6;border-radius:20px;padding:16px 18px;margin-bottom:18px;font-weight:700}
-ol{list-style:none;margin:0 0 18px;padding:0}
-li{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;padding:14px 0;border-bottom:2px solid #d5dae3;align-items:center}
-li time{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+ol{list-style:none;margin:0 0 18px;padding:0 0 0 34px;position:relative}
+ol::before{content:"";position:absolute;left:9px;top:22px;bottom:34px;width:6px;border-radius:3px 3px 0 0;background:var(--blue)}
+ol::after{content:"";position:absolute;left:0;bottom:16px;border:12px solid transparent;border-top:20px solid var(--blue);border-bottom:0}
+li{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:14px 0;border-bottom:2px solid #d5dae3;align-items:center}
+li time{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
 li span{display:block}
 li b{font-size:25px}
 .live{color:var(--red);font-weight:700}
@@ -54,11 +65,12 @@ textarea{width:100%;height:150px;font:12px/1.4 monospace}
 <body>
 <main>
 <section id="home">
-  <div id="saved" hidden></div>
+  <div id="memo"></div>
   <h1 tabindex="-1">Wohin?</h1>
   <button class="big" data-go="hin">Zum Seniorenheim</button>
   <button class="big back" data-go="heim">Nach Hause</button>
   <button data-go="mitte">Ich bin an der Wendeschleife</button>
+  <a class="btn ast" id="ast"></a>
 </section>
 
 <section id="middle" hidden>
@@ -105,7 +117,7 @@ textarea{width:100%;height:150px;font:12px/1.4 monospace}
 <script>
 {
 // ---------- Einstellungen ----------
-const TAXI = {show: '05121 508-2828', tel: '+4951215082828'};
+const TAXI = {tel: '+4951215082828'}; // 05121 508-2828
 const CALL_MIN = 60;   // Taxi: so viele Minuten vor Abfahrt anrufen
 const WALK_MIN = 5;    // von der Haustür zur ersten Haltestelle
 const CHANGE_MIN = 5;  // Umsteigen Bahn -> Bus/Taxi
@@ -116,12 +128,19 @@ const TRAM_STOP = 'de-VBN_000000901671';       // Gleidingen Am Leinkamp
 const BUS_STOP = 'de-DELFI_de:03254:22849:1:1'; // Sarstedt/Seniorenheim
 const BUS_STOP_2 = 'de-VBN_090012284902';      // dieselbe Haltestelle in der zweiten Quelle
 const API = 'https://api.transitous.org/api/v6/stoptimes';
+const AST = 'Sammeltaxi (kostenlos)';
 const MIN = 60000, HOUR = 60 * MIN;
 
 const $ = id => document.getElementById(id);
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const booked = { // bestellte Fahrten, z. B. hin und zurück
+  all: () => [store.get('fahrt') || []].flat().filter(j => j.end > Date.now()).sort((a, b) => a.start - b.start),
+  has: id => booked.all().some(j => j.id === id),
+  add: j => store.set('fahrt', [...booked.all().filter(x => x.id !== j.id), j]),
+  drop: id => store.set('fahrt', booked.all().filter(x => x.id !== id)),
 };
 const fmt = o => t => new Intl.DateTimeFormat('de-DE', {timeZone: 'Europe/Berlin', ...o}).format(t);
 const clock = fmt({hour: '2-digit', minute: '2-digit'}), long = fmt({weekday: 'long', day: 'numeric', month: 'long'}), key = fmt({year: 'numeric', month: '2-digit', day: '2-digit'});
@@ -252,7 +271,7 @@ const phoneIcon = () => { const s = document.createElement('span'); s.innerHTML 
 function legs(j) {
   const hin = j.way.startsWith('hin');
   const tram = j.tram && {t: j.tram, what: 'Bahn 1', at: hin ? PLACE.home : PLACE.loop};
-  const bus = j.bus && {t: j.bus, what: j.bus.taxi ? 'Taxi' : 'Bus ' + j.bus.line, at: hin ? PLACE.loop : PLACE.care};
+  const bus = j.bus && {t: j.bus, what: j.bus.taxi ? AST : 'Bus ' + j.bus.line, at: hin ? PLACE.loop : PLACE.care};
   return (hin ? [tram, bus] : [bus, tram]).filter(Boolean);
 }
 function steps(j) {
@@ -275,27 +294,37 @@ function fail(title, text) {
 }
 function draw() {
   const j = trips[cur];
+  store.set('letzte', j);
   $('speak').hidden = !window.speechSynthesis; $('next').hidden = false;
   $('title').textContent = goal(way);
   const box = $('body'); box.replaceChildren(el('p', {className: 'day', textContent: dayName(j.start)}));
   if (j.callBy) {
-    const late = Date.now() > j.callBy, sure = store.get('fahrt')?.id === j.id;
-    if (sure) box.append(el('div', {className: 'none', textContent: 'Taxi ist bestellt'}));
+    const late = Date.now() > j.callBy, sure = booked.has(j.id);
+    if (sure) box.append(el('div', {className: 'none', textContent: AST + ' ist bestellt'}), el('button', {textContent: 'Fahrt löschen', onclick: () => { booked.drop(j.id); store.set('letzte', null); show('home'); }}));
     else if (late) box.append(el('div', {className: 'call late'}, el('p', {className: 't', textContent: 'Zu spät zum Anrufen'}), el('p', {textContent: 'Bitte „Spätere Fahrt“ drücken.'})));
     else box.append(el('div', {className: 'call'},
-      el('p', {className: 't', textContent: 'Zuerst Taxi rufen, spätestens ' + (key(j.callBy) === key(Date.now()) ? '' : dayName(j.callBy) + ' ') + clock(j.callBy)}),
-      el('a', {className: 'btn', href: 'tel:' + TAXI.tel}, phoneIcon(), TAXI.show),
+      el('p', {className: 't', textContent: 'Zuerst ' + AST + ' rufen, spätestens ' + (key(j.callBy) === key(Date.now()) ? '' : dayName(j.callBy) + ' ') + clock(j.callBy)}),
+      el('a', {className: 'btn', href: 'tel:' + TAXI.tel}, phoneIcon(), 'Hier klicken zum Anrufen'),
       el('p', {className: 'say', textContent: 'Sagen: „' + dayName(j.bus.dep.plan) + ', ' + clock(j.bus.dep.plan) + ' Uhr, Linie ' + j.bus.line + ', von ' + (way.startsWith('hin') ? 'Sarstedt Wendeschleife nach Sarstedt Seniorenheim' : 'Sarstedt Seniorenheim nach Sarstedt Wendeschleife') + '.“'}),
       !j.bus.main && el('p', {className: 'say', textContent: 'Uhrzeit am Telefon bestätigen lassen.'}),
-      el('button', {textContent: 'Ich habe angerufen', onclick: () => { store.set('fahrt', j); draw(); }})));
+      el('button', {textContent: 'Ich habe angerufen', onclick: () => { booked.add(j); draw(); }})));
   } else if (j.bus) box.append(el('div', {className: 'none', textContent: 'Kein Anruf nötig'}));
   box.append(steps(j));
 }
+// Gemerkte Fahrten auf der Startseite: bestellt und zuletzt gesucht, immer im gleichen Kasten
+function memo(j, head, done) {
+  const line = (cls, ...kids) => el('span', {className: cls}, ...kids), part = (t, text) => el('i', {}, el('b', {textContent: clock(t)}), ' ' + text);
+  const open = !done && j.callBy > Date.now(), state = done ? ['good', 'Angerufen'] : !j.callBy ? ['good', 'Kein Anruf nötig'] : open ? ['live', 'Anrufen bis ' + clock(j.callBy)] : ['live', 'Zu spät zum Anrufen'];
+  const go = () => { way = j.way; wish = j.start - 10 * MIN; trips = [j]; cur = 0; show('result'); draw(); search(true); };
+  const times = legs(j).flatMap(l => [part(l.t.dep.plan, l.what), ' → ']);
+  return el('div', {className: 'memo'},
+    el('button', {onclick: go}, line('', head + ', ' + dayName(j.start)), line('t', goal(j.way)), line('', ...times, part(j.end, 'an')), line(...state)),
+    // waehlt sofort und zeigt danach die Fahrt mit dem Satz und "Ich habe angerufen"
+    open && el('a', {className: 'btn ast', href: 'tel:' + TAXI.tel, onclick: () => setTimeout(go, 300)}, phoneIcon(), 'Sammeltaxi bestellen'));
+}
 function drawSaved() {
-  const j = store.get('fahrt'), box = $('saved');
-  if (j && j.end + 30 * MIN < Date.now()) { store.set('fahrt', null); box.hidden = true; return; }
-  box.hidden = !j;
-  if (j) box.replaceChildren(el('div', {className: 'none', textContent: 'Taxi ist bestellt: ' + goal(j.way) + ', ' + dayName(j.start)}), steps(j), el('button', {textContent: 'Fahrt löschen', onclick: () => { store.set('fahrt', null); drawSaved(); }}));
+  const last = store.get('letzte'), show = last && last.end > Date.now() && !booked.has(last.id);
+  $('memo').replaceChildren(...booked.all().map(j => memo(j, 'Bestellte Fahrt', true)), show ? memo(last, 'Letzte Suche', false) : '');
 }
 async function search(quiet) {
   const mine = ++run, keep = quiet === true ? trips[cur]?.id : null;
@@ -305,7 +334,7 @@ async function search(quiet) {
     const d = await load(way, from - 5 * MIN, 14);
     if (mine !== run) return;
     loaded = Date.now();
-    const list = join(way, d, keep ? from - 30 * MIN : from).filter(j => !j.callBy || j.callBy > Date.now() + 2 * MIN || j.id === keep || j.id === store.get('fahrt')?.id);
+    const list = join(way, d, keep ? from - 30 * MIN : from).filter(j => !j.callBy || j.callBy > Date.now() + 2 * MIN || j.id === keep || booked.has(j.id)).filter(j => !keep || j.id === keep || j.start >= Date.now());
     const i = keep ? list.findIndex(j => j.id === keep) : list.length ? 0 : -1;
     if (i < 0) { if (!keep) fail('Keine Fahrt gefunden', 'Bitte eine andere Zeit wählen oder die Familie fragen.'); return; }
     trips = list; cur = i; draw();
@@ -343,15 +372,17 @@ $('next').onclick = () => {
   else { wish = trips[cur].start + MIN; search(); }
 };
 $('speak').onclick = () => {
-  const j = trips[cur], s = window.speechSynthesis, say = t => clock(t).replace(':', ' Uhr ').replace(/ 00$/, ''), sure = store.get('fahrt')?.id === j.id;
+  const j = trips[cur], s = window.speechSynthesis, say = t => clock(t).replace(':', ' Uhr ').replace(/ 00$/, ''), sure = booked.has(j.id);
   const u = new SpeechSynthesisUtterance([goal(way) + '. ' + dayName(j.start) + '.',
-    j.callBy && !sure ? (Date.now() > j.callBy ? 'Für diese Fahrt ist es zu spät zum Anrufen.' : 'Bitte zuerst das Taxi rufen. Spätestens um ' + say(j.callBy) + '.') : j.bus ? 'Kein Anruf nötig.' : '',
-    ...legs(j).map(l => 'Um ' + say(l.t.dep.plan) + ' ' + l.what + ' ab ' + l.at + '.'), 'Ankunft um ' + say(j.end) + '.'].join(' '));
+    j.callBy && !sure ? (Date.now() > j.callBy ? 'Für diese Fahrt ist es zu spät zum Anrufen.' : 'Bitte zuerst das Sammeltaxi rufen, es ist kostenlos. Spätestens um ' + say(j.callBy) + '.') : j.bus ? 'Kein Anruf nötig.' : '',
+    ...legs(j).map(l => 'Um ' + say(l.t.dep.plan) + ' ' + l.what + ' ab ' + l.at + '.'), 'Ankunft um ' + say(j.end) + '.'].join(' ').replaceAll(' (kostenlos)', ''));
   u.lang = 'de-DE'; u.rate = .85; s.cancel(); s.speak(u);
 };
 const again = () => { if (!document.hidden && !$('result').hidden && trips.length && !$('next').hidden && Date.now() - loaded > 2 * MIN) { loaded = Date.now(); search(true); } };
-setInterval(again, 30000); document.addEventListener('visibilitychange', again);
+setInterval(again, 30000); document.addEventListener('visibilitychange', () => { again(); if (!document.hidden && !$('home').hidden) drawSaved(); });
 
+$('ast').href = 'tel:' + TAXI.tel;
+$('ast').append(phoneIcon(), el('span', {textContent: AST + ' anrufen'}));
 $('fam').value = store.get('familie') || '';
 $('fam').onchange = () => store.set('familie', $('fam').value.trim() || null);
 
